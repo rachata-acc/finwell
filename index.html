@@ -488,7 +488,8 @@ const TNAME={income:['รายรับ','Income'],expense:['ค่าใช้
 const catName=(t,c)=>CATS[t].find(x=>x[0]===c)[1+L()];
 const opts=(arr,sel)=>arr.map(([v,l])=>`<option value="${v}"${v===sel?' selected':''}>${esc(l)}</option>`).join('');
 let tab='home', month=today.slice(0,7), formType='expense', formCat='', chartType='expense';
-let chk=null, openLearn='';
+let chk=null, openLearn='', setupOpen=null;
+document.addEventListener('toggle',e=>{ if(e.target.id==='setup') setupOpen=e.target.open; },true);
 let draft={}, scan={msg:'',items:[]};
 const ICONS={salary:'💼',allowance:'👪',parttime:'🧰',scholarship:'🎓',business:'🏪',invincome:'💹',otherinc:'➕',food:'🍚',books:'📚',tuition:'🏫',rent:'🏠',utility:'💡',internet:'📶',transport:'🚌',health:'🩺',personal:'🛍️',ai:'🤖',subs:'🔁',leisure:'🎬',sso:'🛡️',tax:'🧾',interest:'💸',otherexp:'📦',deposit:'🏦',stock:'📈',fund:'🧺',gpf:'🏛️',pvd:'👔',coop:'🤝',othersav:'🐷',card:'💳',studentloan:'🎓',car:'🚗',home:'🏡',installment:'🗓️',otherdebt:'📄',fromdeposit:'🏧',sellinv:'↩️',move:'🔄'};
 
@@ -585,11 +586,11 @@ add(){
   const t=formType, cats=CATS[t].filter(c=>c[0]!=='installment'&&!HIDE.includes(c[0])); if(!cats.some(c=>c[0]===formCat)) formCat=cats[0][0];
   const accts=(t==='expense'?[...LIQUID,'card']:LIQUID).map(a=>[a,ACCT[a][L()]]);
   const list=S.txs.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
-  return `<div class="card"><h2>${tr('สแกนใบเสร็จ','Scan a receipt')}</h2><input type="file" id="receipt" accept="image/jpeg,image/png,image/webp" aria-label="${tr('เลือกหรือถ่ายภาพใบเสร็จ','Choose or take a receipt photo')}">
+  return VIEWS.setup()+`<div class="card"><h2>${tr('สแกนใบเสร็จ','Scan a receipt')}</h2><input type="file" id="receipt" accept="image/jpeg,image/png,image/webp" aria-label="${tr('เลือกหรือถ่ายภาพใบเสร็จ','Choose or take a receipt photo')}">
   <p id="scanMsg" role="status">${esc(scan.msg)}</p>${scan.items.length?'<div class="scroll"><table>'+scan.items.map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${money(i.amt)}</td></tr>`).join('')+'</table></div>':''}
   <p class="note">${window.claude?tr('ในหน้าเว็บนี้ ภาพจะถูกส่งให้ Claude อ่านเมื่อท่านยืนยันเท่านั้น และใช้โควตาบัญชี Claude ของท่าน','On this page the photo is sent to Claude to be read only after you confirm, using your own Claude allowance.'):tr('อ่านภาพในเครื่องของท่าน ภาพไม่ถูกส่งออก ครั้งแรกต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลดตัวอ่านภาษาไทย','The photo is read on your device and not uploaded. The first use needs internet to download the Thai reader.')} ${tr('ตรวจยอดทุกครั้งก่อนกดบันทึก','Always check the amount before saving.')}</p></div>
   <div class="card"><h2>${tr('เพิ่มรายการ','Add an entry')}</h2>
-  ${formatPicker('add')}<form id="txForm"><div class="form"><label>${tr('ประเภท','Type')}<select id="fType">${opts(TYPES.filter(k=>k!=='iou').map(k=>[k,TNAME[k][L()]]),t)}</select></label></div>
+  <form id="txForm"><div class="form"><label>${tr('ประเภท','Type')}<select id="fType">${opts(TYPES.filter(k=>k!=='iou').map(k=>[k,TNAME[k][L()]]),t)}</select></label></div>
   <div class="cats" role="group" aria-label="${tr('หมวด','Category')}">${cats.map(c=>`<button type="button" id="c_${c[0]}" data-cat="${c[0]}" aria-pressed="${c[0]===formCat}"><i aria-hidden="true">${ICONS[c[0]]||'•'}</i>${esc(c[1+L()])}</button>`).join('')}</div>
   <div class="form">${dateField('fDate',t==='income'||t==='withdraw'?tr('วันรับเงิน','Date received'):tr('วันจ่ายเงิน / ทำรายการ','Date paid'),draft.date||today)}
   <label>${tr('จำนวนเงิน (บาท)','Amount (THB)')}<input id="fAmt" required placeholder="${tr('เช่น 45 หรือ 45+20','e.g. 45 or 45+20')}" value="${esc(draft.amt||'')}"></label>
@@ -654,10 +655,14 @@ research(){
   <p class="note">${demo?tr('ส่งออกไม่ได้ขณะใช้ข้อมูลตัวอย่าง','Export is off while sample data is shown.'):ready?'':tr('ตอบให้ครบทุกข้อก่อนสร้างไฟล์','Answer every item to create the file.')}</p></div>`:''}
   <textarea id="out" hidden aria-label="export"></textarea>`;
 },
-set(){
-  return `<div class="card"><h2>${tr('ยอดยกมาก่อนรายการแรก (บาท)','Opening balances before your first entry (THB)')}</h2><div class="form">${[...Object.keys(ACCT),'reserve','invest'].map(a=>`<label>${a==='invest'?tr('เงินลงทุนที่มีอยู่ (ราคาทุน)','Existing investments (cost)'):a==='card'?tr('หนี้บัตรเครดิตค้างชำระ','Card debt owed'):a==='reserve'?tr('บัญชีออม (เงินสำรอง)','Savings account (reserve)'):ACCT[a][L()]}<input inputmode="decimal" id="o_${a}" data-open="${a}" value="${S.open[a]/100}"></label>`).join('')}</div></div>
-  <div class="card"><h2>${tr('รูปแบบวันที่','Date format')}</h2>${formatPicker('set')}</div>
-  <div class="card"><h2>${tr('สีธีม','Colour theme')}</h2><select id="skin" aria-label="theme">${opts([['',tr('เหลือง-เขียว','Yellow-green')],['teal',tr('น้ำทะเล','Teal')],['berry',tr('เบอร์รี','Berry')],['grape',tr('องุ่น','Grape')]],S.skin==='leaf'?'':S.skin)}</select></div>`;
+set(){ return ''; },
+setup(){
+  const open = setupOpen ?? !S.txs.length;
+  return `<details class="card lc" id="setup"${open?' open':''}><summary><b>⚙️ ${tr('ตั้งค่าเริ่มต้น (ทำครั้งแรกครั้งเดียว)','Getting started (do this once)')}</b></summary>
+  <p class="note">${tr('ใส่เงินที่มีอยู่ตอนนี้ก่อนเริ่มบันทึก เลือกรูปแบบวันที่และสีที่ชอบ แก้ไขภายหลังได้เสมอ','Enter the money you have now before your first entry, then pick a date format and colour. You can change these any time.')}</p>
+  <h3>${tr('ยอดยกมาก่อนรายการแรก (บาท)','Opening balances before your first entry (THB)')}</h3><div class="form">${[...Object.keys(ACCT),'reserve','invest'].map(a=>`<label>${a==='invest'?tr('เงินลงทุนที่มีอยู่ (ราคาทุน)','Existing investments (cost)'):a==='card'?tr('หนี้บัตรเครดิตค้างชำระ','Card debt owed'):a==='reserve'?tr('บัญชีออม (เงินสำรอง)','Savings account (reserve)'):ACCT[a][L()]}<input inputmode="decimal" id="o_${a}" data-open="${a}" value="${S.open[a]/100}"></label>`).join('')}</div>
+  <h3>${tr('รูปแบบวันที่','Date format')}</h3>${formatPicker('set')}
+  <h3>${tr('สีธีม','Colour theme')}</h3><select id="skin" aria-label="theme">${opts([['',tr('เหลือง-เขียว','Yellow-green')],['teal',tr('น้ำทะเล','Teal')],['berry',tr('เบอร์รี','Berry')],['grape',tr('องุ่น','Grape')]],S.skin==='leaf'?'':S.skin)}</select></details>`;
 },
 backup(){
   return `<div class="card"><h2>${tr('สำรองและกู้คืนข้อมูล','Backup and restore')}</h2><p class="note">${tr('ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้วข้อมูลจะหาย ควรสำรองสม่ำเสมอ','Data stays in this browser only. Clearing browser data or changing device loses it, so back up often.')}</p>
@@ -864,7 +869,7 @@ const TABS=[['home','หน้าแรก','Home'],['add','บันทึก',
 function banner(){
   $('banner').innerHTML=(demo?`<div class="banner"><span>${tr('กำลังแสดงข้อมูลตัวอย่าง ไม่ใช่ข้อมูลจริง','You are viewing made-up sample data.')}</span><button class="primary" id="start">${tr('เริ่มบันทึกของฉัน','Start my own record')}</button></div>`:'')+
   (storageOK?'':`<div class="banner">${tr('เบราว์เซอร์นี้เก็บข้อมูลไม่ได้ ข้อมูลจะหายเมื่อปิดหน้า กรุณาสร้างไฟล์สำรอง','This browser cannot store data. Make a backup before closing.')}</div>`);
-  const b=$('start'); if(b) b.onclick=()=>{const lang=S.lang; S=blank(); S.lang=lang; demo=false; month=today.slice(0,7); tab='set'; save(); render()};
+  const b=$('start'); if(b) b.onclick=()=>{const lang=S.lang; S=blank(); S.lang=lang; demo=false; month=today.slice(0,7); tab='add'; setupOpen=true; save(); render()};
 }
 function render(){
   const focus=document.activeElement?.id;
